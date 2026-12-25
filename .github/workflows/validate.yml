@@ -84,14 +84,25 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:9090/-/ready
-          curl -fsS 'http://127.0.0.1:9090/api/v1/query?query=up' -o /tmp/prometheus-query.json
-          python - <<'PY'
+          # The server can be ready before its first scrape. Poll until self-scrape appears.
+          for attempt in $(seq 1 30); do
+            curl -fsS 'http://127.0.0.1:9090/api/v1/query?query=up' -o /tmp/prometheus-query.json
+            if python - <<'PY'
           import json
           data = json.load(open("/tmp/prometheus-query.json"))
-          assert data["status"] == "success", data
-          samples = data["data"]["result"]
+          if data.get("status") != "success":
+              raise SystemExit(1)
+          samples = data.get("data", {}).get("result", [])
           self_sample = next((s for s in samples if s["metric"].get("job") == "prometheus"), None)
-          assert self_sample is not None, f"Prometheus self-target missing: {samples}"
-          assert float(self_sample["value"][1]) == 1.0, self_sample
-          print("Prometheus started; HTTP API query succeeded; self-target is UP.")
+          if self_sample is None or float(self_sample["value"][1]) != 1.0:
+              raise SystemExit(1)
           PY
+            then
+              echo "Prometheus started; HTTP API query succeeded; self-target is UP."
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/prometheus.log
+          echo "Prometheus self-target did not become UP in time."
+          exit 1
