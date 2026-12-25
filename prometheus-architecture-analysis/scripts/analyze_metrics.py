@@ -81,7 +81,7 @@ def main() -> None:
     print(f"Calculated CSV written to: {STATIC_OUTPUT.relative_to(PROJECT_ROOT)}")
 
     performance = load_csv(PERFORMANCE_INPUT, PERFORMANCE_COLUMNS)
-    print("\\n=== SYNTHETIC PERFORMANCE DATASET ===")
+    print("\n=== SYNTHETIC PERFORMANCE DATASET ===")
     print(f"Rows: {len(performance)}")
     print("These values are simulated and must not be described as live Prometheus "
           "benchmark measurements.")
