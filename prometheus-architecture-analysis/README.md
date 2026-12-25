@@ -29,13 +29,15 @@ py scripts/analyze_metrics.py
 
 1. Завантажте офіційний бінарний дистрибутив Prometheus для Windows: https://prometheus.io/download/
 2. Розпакуйте архів.
-3. Із кореня репозиторію запустіть Prometheus, підставивши фактичний шлях до конфігурації:
+3. Із кореня репозиторію запустіть Prometheus, вказавши фактичний шлях до розпакованого `prometheus.exe`:
 
 ```powershell
-.\\prometheus.exe --config.file=..\\prometheus-architecture-analysis\\config\\prometheus.yml
+$PrometheusExe = "C:\\prometheus\\prometheus.exe"
+$Config = (Resolve-Path ".\\prometheus-architecture-analysis\\config\\prometheus.yml").Path
+& $PrometheusExe "--config.file=$Config"
 ```
 
-Якщо команда запускається з каталогу `prometheus-architecture-analysis`, використайте шлях до конфігурації `config/prometheus.yml`.
+Замініть `C:\\prometheus\\prometheus.exe` на фактичне розташування бінарного файлу.
 
 4. Відкрийте http://localhost:9090/targets. Для базової перевірки виконайте запит `up`.
 
