@@ -1,0 +1,24 @@
+flowchart LR
+    subgraph Targets["Мониторируемые системы"]
+        T1["Экспортеры / приложения"]
+    end
+    subgraph Prom["Prometheus Server"]
+        SD["Service Discovery"]
+        S["Scrape Manager"]
+        TSDB[("TSDB")]
+        R["Rule Engine"]
+        Q["PromQL Engine"]
+        API["HTTP API / Web UI"]
+        N["Notifier"]
+        SD --> S
+        T1 -->|HTTP metrics endpoint| S
+        S --> TSDB
+        TSDB --> Q
+        TSDB --> R
+        Q --> API
+        R --> N
+    end
+    AM["Alertmanager"]
+    N --> AM
+    REM["Remote Storage"]
+    TSDB <-->|Remote Read / Write| REM
