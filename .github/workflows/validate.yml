@@ -52,9 +52,9 @@ jobs:
           assert config["global"]["scrape_interval"] == "15s"
           jobs = {job["job_name"]: job for job in config["scrape_configs"]}
           assert "prometheus" in jobs
-          assert "node_exporter" in jobs
+          assert "windows_exporter" in jobs
           assert "localhost:9090" in jobs["prometheus"]["static_configs"][0]["targets"]
-          assert "localhost:9100" in jobs["node_exporter"]["static_configs"][0]["targets"]
+          assert "localhost:9182" in jobs["windows_exporter"]["static_configs"][0]["targets"]
           print("Prometheus YAML structure checks passed.")
           PY
 
