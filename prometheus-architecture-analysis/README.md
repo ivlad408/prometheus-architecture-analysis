@@ -4,7 +4,7 @@
 
 ## Структура
 
-- `config/prometheus.yml` — приклад конфігурації self-monitoring і додаткового target Node Exporter.
+- `config/prometheus.yml` — приклад конфігурації self-monitoring і додаткового target Windows Exporter.
 - `data/prometheus_metrics.csv` — аналітичний профіль 10 підсистем.
 - `data/performance_metrics.csv` — синтетичний набір із 500 записів затримок.
 - `scripts/analyze_metrics.py` — перевірка вхідних CSV, перерахунок індексу нестабільності та описова статистика.
@@ -18,26 +18,32 @@
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 py -m pip install -r requirements.txt
 py scripts/analyze_metrics.py
 ```
 
 Скрипт знаходить вхідні файли відносно власного розташування, тому його можна запускати з будь-якого робочого каталогу. Результат обчислення індексу нестабільності буде створено в `results/static_metrics_calculated.csv`.
 
-## Запуск Prometheus
+## Запуск Prometheus у Windows
 
-1. Завантажте офіційний бінарний дистрибутив Prometheus для своєї ОС: https://prometheus.io/download/
-2. Скопіюйте або вкажіть конфігурацію з `config/prometheus.yml`.
-3. У каталозі з бінарним файлом запустіть:
+1. Завантажте офіційний бінарний дистрибутив Prometheus для Windows: https://prometheus.io/download/
+2. Розпакуйте архів.
+3. Із кореня репозиторію запустіть Prometheus, підставивши фактичний шлях до конфігурації:
 
 ```powershell
-.\prometheus.exe --config.file=PATH\TO\prometheus-architecture-analysis\config\prometheus.yml
+.\\prometheus.exe --config.file=..\\prometheus-architecture-analysis\\config\\prometheus.yml
 ```
+
+Якщо команда запускається з каталогу `prometheus-architecture-analysis`, використайте шлях до конфігурації `config/prometheus.yml`.
 
 4. Відкрийте http://localhost:9090/targets. Для базової перевірки виконайте запит `up`.
 
-Конфігурація містить два targets: Prometheus на `localhost:9090` і Node Exporter на `localhost:9100`. Другий target буде `UP` лише після окремого запуску сумісного exporter. Для Windows можна використати Windows Exporter; Node Exporter призначений переважно для Unix-подібних систем. Див. https://prometheus.io/docs/guides/node-exporter/.
+Конфігурація містить два targets:
+- Prometheus: `localhost:9090` — працює разом із самим Prometheus.
+- Windows Exporter: `localhost:9182` — стане `UP` лише після встановлення та запуску Windows Exporter.
+
+Для Windows використовуйте саме [Windows Exporter](https://github.com/prometheus-community/windows_exporter), а не Node Exporter (він призначений переважно для Unix-подібних систем). Якщо Windows Exporter не встановлено, його target буде `DOWN`; Prometheus при цьому продовжить працювати та збирати власні метрики.
 
 ## Методологічні обмеження
 
