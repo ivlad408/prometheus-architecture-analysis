@@ -1,0 +1,70 @@
+name: Validate project
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: prometheus-architecture-analysis/requirements.txt
+
+      - name: Install dependencies
+        working-directory: prometheus-architecture-analysis
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyyaml
+
+      - name: Run metrics analysis
+        working-directory: prometheus-architecture-analysis
+        run: |
+          python scripts/analyze_metrics.py
+          test -s results/static_metrics_calculated.csv
+          python - <<'PY'
+          import pandas as pd
+          result = pd.read_csv("results/static_metrics_calculated.csv")
+          assert len(result) == 10, f"Expected 10 subsystems, got {len(result)}"
+          assert "instability_i" in result.columns
+          assert result["instability_i"].between(0, 1).all()
+          print("Output CSV checks passed.")
+          PY
+
+      - name: Validate Prometheus YAML
+        working-directory: prometheus-architecture-analysis
+        run: |
+          python - <<'PY'
+          import yaml
+          from pathlib import Path
+          config = yaml.safe_load(Path("config/prometheus.yml").read_text())
+          assert config["global"]["scrape_interval"] == "15s"
+          jobs = {job["job_name"]: job for job in config["scrape_configs"]}
+          assert "prometheus" in jobs
+          assert "node_exporter" in jobs
+          assert "localhost:9090" in jobs["prometheus"]["static_configs"][0]["targets"]
+          assert "localhost:9100" in jobs["node_exporter"]["static_configs"][0]["targets"]
+          print("Prometheus YAML structure checks passed.")
+          PY
+
+      - name: Validate with Prometheus promtool
+        working-directory: prometheus-architecture-analysis
+        run: |
+          curl -fsSL https://api.github.com/repos/prometheus/prometheus/releases/latest -o /tmp/prometheus-release.json
+          ASSET_URL="$(python -c 'import json; d=json.load(open("/tmp/prometheus-release.json")); print(next(a["browser_download_url"] for a in d["assets"] if a["name"].endswith(".linux-amd64.tar.gz") and a["name"].startswith("prometheus-")))')"
+          curl -fsSL "$ASSET_URL" -o /tmp/prometheus.tar.gz
+          mkdir -p /tmp/prometheus-bin
+          tar -xzf /tmp/prometheus.tar.gz -C /tmp/prometheus-bin --wildcards '*/promtool'
+          PROMTOOL="$(find /tmp/prometheus-bin -type f -name promtool -print -quit)"
+          "$PROMTOOL" check config config/prometheus.yml
