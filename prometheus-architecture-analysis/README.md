@@ -1,0 +1,52 @@
+# Аналіз архітектури Prometheus
+
+Атестаційна робота: **«Аналіз архітектури вільного програмного забезпечення на прикладі системи моніторингу Prometheus»**.
+
+## Структура
+
+- `config/prometheus.yml` — приклад конфігурації self-monitoring і додаткового target Node Exporter.
+- `data/prometheus_metrics.csv` — аналітичний профіль 10 підсистем.
+- `data/performance_metrics.csv` — синтетичний набір із 500 записів затримок.
+- `scripts/analyze_metrics.py` — перевірка вхідних CSV, перерахунок індексу нестабільності та описова статистика.
+- `report/` — пояснювальна записка.
+- `video/README.md` — сценарій демонстраційного відео.
+- `2.1.png`, `3.1.png`–`3.4.png`, `4.1.jpg`–`4.7.jpg` — графічні матеріали.
+
+## Встановлення та запуск аналізу
+
+Потрібен Python 3.10 або новіший.
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+py -m pip install -r requirements.txt
+py scripts/analyze_metrics.py
+```
+
+Скрипт знаходить вхідні файли відносно власного розташування, тому його можна запускати з будь-якого робочого каталогу. Результат обчислення індексу нестабільності буде створено в `results/static_metrics_calculated.csv`.
+
+## Запуск Prometheus
+
+1. Завантажте офіційний бінарний дистрибутив Prometheus для своєї ОС: https://prometheus.io/download/
+2. Скопіюйте або вкажіть конфігурацію з `config/prometheus.yml`.
+3. У каталозі з бінарним файлом запустіть:
+
+```powershell
+.\prometheus.exe --config.file=PATH\TO\prometheus-architecture-analysis\config\prometheus.yml
+```
+
+4. Відкрийте http://localhost:9090/targets. Для базової перевірки виконайте запит `up`.
+
+Конфігурація містить два targets: Prometheus на `localhost:9090` і Node Exporter на `localhost:9100`. Другий target буде `UP` лише після окремого запуску сумісного exporter. Для Windows можна використати Windows Exporter; Node Exporter призначений переважно для Unix-подібних систем. Див. https://prometheus.io/docs/guides/node-exporter/.
+
+## Методологічні обмеження
+
+Див. [DATA_PROVENANCE.md](DATA_PROVENANCE.md). Коротко: архітектурні показники в CSV є наданими аналітичними оцінками, доки їх не буде підтверджено повторюваним статичним аналізом; latency CSV є синтетичним набором і не повинен подаватися як реальний benchmark. Сам скрипт перераховує індекс нестабільності за формулою `I = Fan-out / (Fan-in + Fan-out)`, але не вимірює CC, CBO чи test coverage з вихідного коду.
+
+## Відтворюваність
+
+Зберігайте версію Python, версії залежностей, ОС, версію Prometheus, точну конфігурацію та журнали експериментів. Для тверджень про фактичні затримки/ресурси додавайте сирі результати вимірювань і опис методики.
+
+## Ліцензія та джерела
+
+Prometheus — проєкт із відкритим вихідним кодом; див. https://github.com/prometheus/prometheus. Для використання коду та матеріалів дотримуйтеся відповідних ліцензій і вимог атрибуції.
