@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Generated analysis output
+prometheus-architecture-analysis/results/
+
+# Local Prometheus runtime data (never commit TSDB)
+prometheus-architecture-analysis/data/prometheus/
+prometheus-architecture-analysis/prometheus-data/
