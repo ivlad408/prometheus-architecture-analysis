@@ -65,6 +65,33 @@ jobs:
           ASSET_URL="$(python -c 'import json; d=json.load(open("/tmp/prometheus-release.json")); print(next(a["browser_download_url"] for a in d["assets"] if a["name"].endswith(".linux-amd64.tar.gz") and a["name"].startswith("prometheus-")))')"
           curl -fsSL "$ASSET_URL" -o /tmp/prometheus.tar.gz
           mkdir -p /tmp/prometheus-bin
-          tar -xzf /tmp/prometheus.tar.gz -C /tmp/prometheus-bin --wildcards '*/promtool'
+          tar -xzf /tmp/prometheus.tar.gz -C /tmp/prometheus-bin --wildcards '*/promtool' '*/prometheus'
           PROMTOOL="$(find /tmp/prometheus-bin -type f -name promtool -print -quit)"
+          PROMETHEUS="$(find /tmp/prometheus-bin -type f -name prometheus -print -quit)"
           "$PROMTOOL" check config config/prometheus.yml
+
+      - name: Start Prometheus and smoke-test HTTP API
+        working-directory: prometheus-architecture-analysis
+        run: |
+          PROMETHEUS="$(find /tmp/prometheus-bin -type f -name prometheus -print -quit)"
+          "$PROMETHEUS" --config.file=config/prometheus.yml --storage.tsdb.path=/tmp/prometheus-data --web.listen-address=127.0.0.1:9090 >/tmp/prometheus.log 2>&1 &
+          PROMETHEUS_PID=$!
+          trap 'kill "$PROMETHEUS_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:9090/-/ready >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:9090/-/ready
+          curl -fsS 'http://127.0.0.1:9090/api/v1/query?query=up' -o /tmp/prometheus-query.json
+          python - <<'PY'
+          import json
+          data = json.load(open("/tmp/prometheus-query.json"))
+          assert data["status"] == "success", data
+          samples = data["data"]["result"]
+          self_sample = next((s for s in samples if s["metric"].get("job") == "prometheus"), None)
+          assert self_sample is not None, f"Prometheus self-target missing: {samples}"
+          assert float(self_sample["value"][1]) == 1.0, self_sample
+          print("Prometheus started; HTTP API query succeeded; self-target is UP.")
+          PY
